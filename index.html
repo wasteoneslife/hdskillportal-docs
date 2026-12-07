@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HDSkillPortal 前端架构和代码设计文档</title>
+<style>
+:root {
+  --blue: #0066CC; --blue-light: #3399FF;
+  --text: #1a1a1a; --muted: #595959; --border: #e0e0e0;
+  --bg: #ffffff; --bg-soft: #f5f8fb; --code-bg: #1a1a1a;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 15px; line-height: 1.75; color: var(--text); background: var(--bg);
+}
+.layout { display: flex; max-width: 1280px; margin: 0 auto; }
+aside.toc {
+  width: 300px; flex-shrink: 0; position: sticky; top: 0;
+  height: 100vh; overflow-y: auto; padding: 24px 12px 48px 24px;
+  border-right: 1px solid var(--border); background: var(--bg-soft);
+}
+aside.toc .toc-title { font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 12px; letter-spacing: 1px; }
+a.toc-l1 { display: block; font-weight: 600; font-size: 14px; color: var(--text); text-decoration: none; padding: 6px 8px; margin-top: 10px; border-radius: 6px; }
+a.toc-l2 { display: block; font-size: 13px; color: var(--muted); text-decoration: none; padding: 4px 8px 4px 22px; border-radius: 6px; }
+a.toc-l1:hover, a.toc-l2:hover { background: rgba(0,102,204,.08); color: var(--blue); }
+main.content { flex: 1; min-width: 0; padding: 40px 48px 96px; }
+.meta-bar { font-size: 13px; color: var(--muted); margin-bottom: 28px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.meta-bar a { color: var(--blue); text-decoration: none; }
+.meta-bar a:hover { text-decoration: underline; }
+h1 { font-size: 26px; line-height: 1.4; margin: 8px 0 16px; color: var(--text); }
+h2 { font-size: 20px; margin: 36px 0 14px; padding-left: 12px; border-left: 4px solid var(--blue); }
+h3 { font-size: 16px; margin: 26px 0 10px; color: #232323; }
+p { margin: 10px 0; }
+blockquote {
+  margin: 14px 0; padding: 10px 16px; background: var(--bg-soft);
+  border-left: 4px solid var(--blue); color: var(--muted); border-radius: 0 6px 6px 0;
+}
+table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 13.5px; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+th { background: var(--bg-soft); font-weight: 600; white-space: nowrap; }
+tr:nth-child(even) td { background: #fafbfc; }
+code { font-family: Consolas, Monaco, "Courier New", monospace; font-size: 13px; }
+:not(pre) > code { background: #eef2f6; color: #c7254e; padding: 2px 6px; border-radius: 4px; }
+pre { background: var(--code-bg); color: #e6e6e6; padding: 16px; border-radius: 8px; overflow-x: auto; margin: 14px 0; line-height: 1.6; }
+pre code { background: none; color: inherit; padding: 0; }
+ul, ol { padding-left: 26px; margin: 10px 0; }
+li { margin: 4px 0; }
+hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+a { color: var(--blue); }
+@media (max-width: 900px) {
+  aside.toc { display: none; }
+  main.content { padding: 24px 20px 72px; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="toc">
+    <div class="toc-title">目 录</div>
+    <a class="toc-l1" href="#s-1">HDSkillPortal 前端架构和代码设计文档</a>
+<a class="toc-l1" href="#s-2">第一部分 前端架构设计</a>
+<a class="toc-l2" href="#s-3">1. 技术栈与依赖</a>
+<a class="toc-l2" href="#s-4">2. 工程结构</a>
+<a class="toc-l2" href="#s-5">3. 路由设计</a>
+<a class="toc-l2" href="#s-6">4. 应用壳与页面组织</a>
+<a class="toc-l2" href="#s-7">5. HTTP 请求层设计（utils/request.js）</a>
+<a class="toc-l2" href="#s-8">6. 跨页面横切机制</a>
+<a class="toc-l2" href="#s-15">7. 缓存设计（utils/skillCache.js + sessionStorage）</a>
+<a class="toc-l2" href="#s-16">8. 安全设计（utils/commandValidator.js）</a>
+<a class="toc-l2" href="#s-17">9. 埋点设计（config/uba-service.js）</a>
+<a class="toc-l2" href="#s-18">10. 构建与环境</a>
+<a class="toc-l2" href="#s-22">11. 测试体系</a>
+<a class="toc-l2" href="#s-23">12. 已知遗留项（代码审读发现）</a>
+<a class="toc-l1" href="#s-24">第二部分 接口设计</a>
+<a class="toc-l2" href="#s-25">1. 全局约定</a>
+<a class="toc-l2" href="#s-32">2. 官方 Skill 库接口（门户前台主链路）</a>
+<a class="toc-l2" href="#s-43">3. 社区 Skills 接口（src/api/community.js 封装）</a>
+<a class="toc-l2" href="#s-50">4. 外部服务接口</a>
+<a class="toc-l2" href="#s-51">5. 接口契约注意点（前后端联调必读）</a>
+<a class="toc-l2" href="#s-52">6. 前端调用点索引</a>
+<a class="toc-l1" href="#s-53">第三部分 功能设计</a>
+<a class="toc-l2" href="#s-54">1. 产品定位</a>
+<a class="toc-l2" href="#s-55">2. 全站公共功能</a>
+<a class="toc-l2" href="#s-61">3. 首页（/）功能</a>
+<a class="toc-l2" href="#s-67">4. 云服务 Skills 列表页（/list）功能</a>
+<a class="toc-l2" href="#s-72">5. Skill 详情页（/detail/:id）功能</a>
+<a class="toc-l2" href="#s-77">6. 社区 Skills 页（/community）功能</a>
+<a class="toc-l2" href="#s-82">7. 创新赛榜单页（/ranking）功能</a>
+<a class="toc-l2" href="#s-86">8. AI Shell 助手面板（已实现待接入）</a>
+<a class="toc-l2" href="#s-87">9. 功能矩阵总览</a>
+<a class="toc-l2" href="#s-88">10. 降级与兜底策略汇总</a>
+<a class="toc-l1" href="#s-89">第四部分 页面风格设计</a>
+<a class="toc-l2" href="#s-90">1. 整体视觉定位</a>
+<a class="toc-l2" href="#s-91">2. 设计令牌（styles/main.css）</a>
+<a class="toc-l2" href="#s-96">3. 字体系统</a>
+<a class="toc-l2" href="#s-97">4. 栅格与容器</a>
+<a class="toc-l2" href="#s-98">5. 卡片设计语言（核心识别符）</a>
+<a class="toc-l2" href="#s-99">6. 组件样式规范</a>
+<a class="toc-l2" href="#s-106">7. 主题色按页速查</a>
+<a class="toc-l2" href="#s-108">8. 动效与过渡</a>
+<a class="toc-l2" href="#s-109">9. 响应式设计要点</a>
+<a class="toc-l2" href="#s-110">10. 风格红线（测试守卫的既定规范）</a>
+  </aside>
+  <main class="content">
+    <div class="meta-bar">
+      华为云 Skills 门户（HDSkillPortal）· 前端架构和代码设计文档 ·
+      <a href="https://github.com/wasteoneslife/hdskillportal-docs" target="_blank">GitHub 仓库</a> ·
+      <a href="前端架构和代码设计文档.md" download>下载 Markdown 原文</a>
+    </div>
+    <h1 id="s-1">HDSkillPortal 前端架构和代码设计文档</h1>
+<blockquote>
+<p>适用范围：<code>project/HDSkillPortal</code>（华为云 Skills 门户前台，站点名称「华为云 Skills 门户」）
+本文档由前端架构、接口契约、功能规格、页面风格四个部分构成，基于对当前代码库（skillsportal 分支）的实际阅读编写，内容随代码演进。</p>
+</blockquote>
+<p><strong>目录</strong></p>
+<ul>
+<li>第一部分 前端架构设计 —— 技术栈、工程结构、路由、HTTP 层、横切机制、缓存、安全、埋点、构建部署、测试</li>
+<li>第二部分 接口设计 —— 全局约定、官方 Skill 库接口、社区接口、外部服务、联调注意点、调用点索引</li>
+<li>第三部分 功能设计 —— 全站公共功能、各页面功能规格、功能矩阵、降级兜底策略</li>
+<li>第四部分 页面风格设计 —— 视觉定位、设计令牌、字体、栅格、卡片语言、组件规范、主题色速查、动效、响应式、风格红线</li>
+</ul>
+<hr>
+<h1 id="s-2">第一部分 前端架构设计</h1>
+<h2 id="s-3">1. 技术栈与依赖</h2>
+<table>
+<thead>
+<tr>
+<th>分类</th>
+<th>选型</th>
+<th>版本</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>框架</td>
+<td>Vue</td>
+<td>^3.4.0</td>
+<td><code>&lt;script setup&gt;</code> 组合式 API</td>
+</tr>
+<tr>
+<td>路由</td>
+<td>vue-router</td>
+<td>^4.2.5</td>
+<td><code>createWebHistory</code>，全部视图懒加载</td>
+</tr>
+<tr>
+<td>HTTP</td>
+<td>axios</td>
+<td>^1.16.0</td>
+<td>单实例 + 自研重试/超时层</td>
+</tr>
+<tr>
+<td>Markdown 渲染</td>
+<td>md-editor-v3</td>
+<td>^6.2.1</td>
+<td>详情页 SKILL.md 渲染（MdPreview，dark 主题 + github 预览主题）</td>
+</tr>
+<tr>
+<td>构建</td>
+<td>Vite</td>
+<td>^5.4.21</td>
+<td><code>@vitejs/plugin-vue</code> ^5.2.4</td>
+</tr>
+<tr>
+<td>测试</td>
+<td>vitest + @vue/test-utils + happy-dom</td>
+<td>2.1.9 / 2.5.1 / 15.11.7</td>
+<td>组件级 + 单元级测试</td>
+</tr>
+<tr>
+<td>部署</td>
+<td>Docker（node:24-alpine 构建 + nginx:1.31.2-alpine 运行）</td>
+<td>—</td>
+<td>两阶段构建，非 root 运行</td>
+</tr>
+</tbody></table>
+<p>外部静态资源（index.html 引入，与华为云生产口径一致）：</p>
+<ul>
+<li>UBA 埋点 SDK：<code>https://portal.hc-cdn.com/bi/uba.js</code>（静态兜底 + <code>uba-service.js</code> 动态注入双保险）</li>
+<li>jQuery / jquery.dotdotdot（华为云开发者页头模板依赖）</li>
+<li>开发者页头：<code>developer-preload-header.js</code> + <code>developer-pep2-template.js</code>（<code>&lt;hd-header&gt;</code> 自定义元素）</li>
+<li>前端安全防护：<code>eco-security.js</code>（SRI 完整性校验 + <code>EUI.security.startProtection()</code>）</li>
+<li>BaseUI 样式：<code>cnpm-baseui/2.8.13/index.css</code>（按域名判断生产/测试 CDN，window load 后注入）</li>
+</ul>
+<h2 id="s-4">2. 工程结构</h2>
+<pre><code>HDSkillPortal/
+├── index.html                 # SPA 入口（外部脚本 + 页头 + jsha 安全内联逻辑）
+├── public/                    # 404.html、两份服务声明 PDF
+├── src/
+│   ├── main.js                # createApp + router 挂载
+│   ├── App.vue                # NavBar + router-view + Footer 壳
+│   ├── router/index.js        # 5 条路由
+│   ├── api/community.js       # 社区 Skills 接口封装（5 个）
+│   ├── config/
+│   │   ├── api.js             # API_BASE / API_PREFIX / ROUTER_PREFIX / getRoutePath
+│   │   └── uba-service.js      # UBA 埋点封装
+│   ├── views/                 # Home / SkillsList / SkillDetail / Community / Ranking
+│   ├── components/            # NavBar / Footer / HeroSection / SolutionCarousel /
+│   │                          # HotSkills / CategorySection / ToolsSection /
+│   │                          # SkillDetailDialog / TagsRow / Tooltip / AIShellPanel
+│   ├── utils/                 # request / skillCache / commandValidator / categoryNames /
+│   │                          # communityCategory / ranking / skillViewCount /
+│   │                          # descriptionFilter / timeUtils
+│   ├── styles/main.css        # 全局设计令牌 + 基础类
+│   └── images/                # 图片、视频、SVG、声明 PDF 等
+├── tests/                     # setup.js / helpers.js / components/ / unit/（33 个测试文件）
+├── Dockerfile / nginx.conf / docker-entrypoint.sh
+└── .env.development / .env.203 / .env.production
+</code></pre>
+<h2 id="s-5">3. 路由设计</h2>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>name</th>
+<th>视图</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/skills</code></td>
+<td>—</td>
+<td>redirect → <code>/</code></td>
+<td>处理部署前缀重复</td>
+</tr>
+<tr>
+<td><code>/</code></td>
+<td>Home</td>
+<td>Home.vue</td>
+<td>首页（5 个楼层组件拼装）</td>
+</tr>
+<tr>
+<td><code>/list</code></td>
+<td>SkillsList</td>
+<td>SkillsList.vue</td>
+<td>云服务 Skills 列表</td>
+</tr>
+<tr>
+<td><code>/detail/:id(.*)</code></td>
+<td>SkillDetail</td>
+<td>SkillDetail.vue</td>
+<td>详情页；<code>:id</code> 为 skill 名，正则 <code>(.*)</code> 支持含斜杠路径</td>
+</tr>
+<tr>
+<td><code>/community</code></td>
+<td>Community</td>
+<td>Community.vue</td>
+<td>社区创作者 Skills</td>
+</tr>
+<tr>
+<td><code>/ranking</code></td>
+<td>Ranking</td>
+<td>Ranking.vue</td>
+<td>Skill 创新赛榜单</td>
+</tr>
+</tbody></table>
+<ul>
+<li><code>createWebHistory(import.meta.env.VITE_ROUTER_PREFIX || &#39;&#39;)</code>（三环境该前缀均为空）。</li>
+<li>详情页用查询参数 <code>platform</code> 区分同名 skill（gitcode/github），缓存键也带 platform。</li>
+<li><code>/practice</code>、<code>/trial</code> 路由已下线（<code>router.test.js</code> 守卫不再匹配）。</li>
+<li>未匹配路径由 nginx <code>try_files $uri $uri/ /index.html</code> 兜底进入 SPA，404 场景由 nginx <code>error_page 404 /404.html</code> 呈现独立静态兜底页。</li>
+</ul>
+<h2 id="s-6">4. 应用壳与页面组织</h2>
+<ul>
+<li><code>App.vue</code>：<code>NavBar</code> + <code>&lt;router-view /&gt;</code> + <code>Footer</code> 三段式；另用 <code>MutationObserver</code> 持续把外部星级反馈组件的问题文案改写为「您对华为云Skill官网的整体评价？」。</li>
+<li><code>Home.vue</code> 为纯组合容器（40 行）：HeroSection → SolutionCarousel → HotSkills → CategorySection → ToolsSection 五楼层，setup 顶层调用 <code>onPageView()</code> 上报浏览。</li>
+<li>页面级状态不引入 Pinia/Vuex，全部为组件内 <code>ref/reactive/computed</code> + sessionStorage 跨页传递（见 §7 缓存设计），保持零状态库的轻量架构。</li>
+</ul>
+<h2 id="s-7">5. HTTP 请求层设计（utils/request.js）</h2>
+<p><strong>实例</strong>：<code>axios.create({ baseURL: VITE_API_BASE, timeout: 10000, &#39;Content-Type&#39;: application/json&#39; })</code>，<code>validateStatus = null</code>（所有状态码均 resolve，由上层显式判定）。</p>
+<p><strong>超时自管理</strong>：请求拦截器中若无 <code>config.signal</code>，用 <code>AbortController</code> + <code>setTimeout</code> 自实现超时中止；响应/异常时统一 <code>clearTimeout</code>，并把 <code>CanceledError</code> 归一化为 <code>Error(&#39;请求超时 (Xms): url&#39;)</code>（<code>code=&#39;ECONNABORTED&#39;</code>、<code>isTimeout=true</code>）。</p>
+<p><strong>重试策略</strong>（<code>requestWithRetry</code>）：</p>
+<ul>
+<li>默认重试 2 次（共 3 次尝试）；指数退避 <code>baseDelay=1000ms</code> 起、上限 <code>5000ms</code>。</li>
+<li>触发重试的状态码：<code>408, 429, 500, 502, 503, 504</code>；非 2xx 且不在名单的响应直接返回交由上层处理。</li>
+<li>支持 <code>fallback</code> 兜底函数（最后一次尝试失败时执行）。</li>
+</ul>
+<p><strong>四类导出</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>函数</th>
+<th>行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>get/post(url, params|data, retryOptions)</code></td>
+<td>返回原始 axios response</td>
+</tr>
+<tr>
+<td><code>getJson/postJson(...)</code></td>
+<td>解包 <code>response.data</code>；<strong>非 2xx 或异常统一返回 null（静默吞错）</strong>，页面侧以 null 走降级分支</td>
+</tr>
+</tbody></table>
+<h2 id="s-8">6. 跨页面横切机制</h2>
+<h3 id="s-9">6.1 请求竞态控制（requestSeq 序号）</h3>
+<p>列表页/榜单页/详情弹窗均用模块级递增 <code>requestSeq</code>：筛选、翻页、搜索条件变化时先 <code>resetPagination()</code>/作废在途请求；响应回来时 <code>seq !== requestSeq</code> 直接丢弃（含 loading 回落守卫），避免旧响应覆盖新状态。</p>
+<h3 id="s-10">6.2 防抖与节流</h3>
+<ul>
+<li>列表页搜索：300ms 防抖；榜单页搜索：300ms（<code>RANKING_SEARCH_DEBOUNCE_MS</code>）；社区页搜索：350ms。</li>
+<li>榜单页把「输入框值 keyword」与「已生效值 appliedKeyword」解耦，防抖后才生效。</li>
+</ul>
+<h3 id="s-11">6.3 无限滚动</h3>
+<p>列表页 <code>IntersectionObserver</code> 监听 <code>.scroll-sentinel</code>（<code>rootMargin: 200px</code>）触发下一页追加；<code>hasMore = !loading &amp;&amp; currentPage &lt; totalPages</code>。</p>
+<h3 id="s-12">6.4 URL ↔ 状态双向同步</h3>
+<p>列表页 <code>category</code> 参数（格式「一级.二级」）：</p>
+<ul>
+<li>本地变更 → <code>router.replace</code> 写 URL（<code>syncCategoryQuery</code>）；</li>
+<li>前进/后退 → <code>watch(route.query.category)</code> 回填本地（<code>hydratingFromUrl</code> 闸门 + 幂等比较防循环）；</li>
+<li>分类树加载后 <code>applyCategoryFromUrl()</code> 还原，未知分类降级「全部」。</li>
+</ul>
+<h3 id="s-13">6.5 剪贴板兼容</h3>
+<p><code>navigator.clipboard.writeText</code> 优先；非 HTTPS（file://、http 环境）降级为隐藏 textarea + <code>document.execCommand(&#39;copy&#39;)</code>。</p>
+<h3 id="s-14">6.6 滚动锁定与 Esc 关闭</h3>
+<p>弹层（详情弹窗/安装弹窗/移动端分类弹层）开启时 body 加 <code>no-scroll</code>；Esc 键按优先级关闭（安装弹窗 &gt; 详情弹窗）。</p>
+<h2 id="s-15">7. 缓存设计（utils/skillCache.js + sessionStorage）</h2>
+<ul>
+<li>存储介质：<strong>sessionStorage（标签页级）</strong>，key 前缀 <code>skill_cache_</code> / <code>skill_detail_cache_</code>，有效期 <strong>1 分钟</strong>（<code>CACHE_EXPIRY = 60s</code>），过期即删。</li>
+<li>key 参数（owner/repo/skillId）必须过 <code>isValidRepoParam</code> + <code>sanitizeSkillPath</code> 白名单校验，防注入。</li>
+<li>三类跨页缓存：<ol>
+<li><code>skill_&lt;name&gt;[_&lt;platform&gt;]</code>：列表/首页/搜索跳详情前预写 owner/repo/branch/platform/repo_url，详情页免首查；</li>
+<li><code>skill_cache_&lt;owner&gt;_&lt;repo&gt;_&lt;skillId&gt;</code>：SKILL.md 内容缓存；</li>
+<li><code>skill_detail_cache_*</code>：详情页完整内容（content/branch/metadata/description/instructions/tags）。</li>
+</ol>
+</li>
+<li><strong>stale-while-revalidate</strong>：详情页缓存命中先渲染，随后 <code>forceRefresh=true</code> 后台刷新覆盖。</li>
+<li><code>allSkills</code>：首页「查看更多」把热门列表写入，供列表页/案例气泡补全 skill 上下文。</li>
+<li>所有读写均 try/catch（异常仅 console.error，不阻断主流程）；读回数据经 <code>validateAllSkillsCache</code> / <code>validateSkillInfoCache</code> 逐字段白名单校验后才使用。</li>
+<li>设备标识：<code>skill_device_id</code>（localStorage）——首访生成 UUID v4 变体并持久化，用于浏览/复制/安装计数去重上报。</li>
+</ul>
+<h2 id="s-16">8. 安全设计（utils/commandValidator.js）</h2>
+<ul>
+<li>白名单正则：命令参数 <code>[a-zA-Z0-9._-]</code>；路径 <code>[a-zA-Z0-9._/-]</code> 并拒绝 <code>..</code> 穿越（<code>PATH_TRAVERSAL_REGEX</code>）。</li>
+<li><code>validateCommandSafety</code>：拒绝含 <code> ` $ | &amp; &gt; &lt; ! ( ) { }</code>、换行、<code>$(</code>、<code>../</code> 的命令。</li>
+<li><code>getSafeCommand</code>：不安全命令尝试按 <code>^npx skills add (https?://...\.git) --skill (\S+)$</code> 解析重建，失败返回空串——复制到剪贴板的内容必经此关。</li>
+<li><code>buildSafeCommand / buildRepoBrowseUrl / buildRepoIssuesUrl</code>：统一构造安装命令、仓库浏览、issues 链接（repoUrl 优先，平台兜底 github/gitcode 域名映射）。</li>
+<li>Markdown 渲染前：详情页把相对资源链接重写到 GitHub 绝对路径；链接跳转置空 <code>window.opener</code>；外部脚本均带 SRI/<code>crossorigin</code>。</li>
+</ul>
+<h2 id="s-17">9. 埋点设计（config/uba-service.js）</h2>
+<ul>
+<li>SDK：<code>uba.js</code>（index.html 静态引入 + <code>loadUBAJs</code> 动态注入 <code>https://res.hc-cdn.com/bi/uba.js</code> 双保险）；AppKey <code>ad39181159ef43858dbfab52663ac63c</code>，<code>statType=1</code>。</li>
+<li>账号兜底：匿名访问 <code>UserAccount=&#39;host&#39;</code>（<code>window.__UBA_ACCOUNT__</code> / <code>__UBA_IAM_USER_ID__</code> 可覆盖）。</li>
+<li>BI 维度：<code>C1=页面标题</code>、<code>D15=&#39;DC&#39;</code>、<code>D17=渠道来源 channelFrom</code>。</li>
+<li>API：<code>onPageView(page)</code> / <code>onEvent(category, action, label, value)</code> / <code>autoTrackEvent</code>（委托 onEvent）。</li>
+<li>事件目录（category <code>developer_huaweicloud_skillportal</code> 基线，实际使用 developer_skills_zh_cn_*）：<table>
+<thead>
+<tr>
+<th>category</th>
+<th>事件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>developer_skills_zh_cn_home_hero</code></td>
+<td><code>expose_section</code>、<code>click_view-all-skills</code>、<code>click_view-industry-skills</code>、<code>click_copy-command</code></td>
+</tr>
+<tr>
+<td><code>developer_skills_zh_cn_home_solution</code></td>
+<td><code>expose_section</code>、<code>click_copy-all-commands</code>、<code>click_play-video</code>、<code>click_skill-name</code></td>
+</tr>
+<tr>
+<td><code>developer_skills_zh_cn_home_hot-skills</code></td>
+<td><code>expose_section</code>、<code>click_view-more</code>、<code>click_skill-card</code></td>
+</tr>
+<tr>
+<td><code>developer_skills_zh_cn_home_navbar</code></td>
+<td><code>click_search-input</code>、<code>click_search-result</code></td>
+</tr>
+<tr>
+<td><code>developer_skills_zh_cn_list_filter</code> / <code>..._list_content</code></td>
+<td><code>input_search</code>、<code>click_category-l1/l2</code>、<code>click_sort</code>；<code>click_skill-card</code>、<code>scroll_load-more</code></td>
+</tr>
+<tr>
+<td><code>developer_skills_zh_cn_detail_info</code> / <code>..._detail_sticky</code></td>
+<td><code>click_copy-command</code>、<code>click_copy-clawhub-command</code>、<code>click_repo</code>、<code>click_ai-shell</code>、<code>click_feedback</code></td>
+</tr>
+</tbody></table>
+</li>
+<li>Community / Ranking 页当前未接埋点。</li>
+</ul>
+<h2 id="s-18">10. 构建与环境</h2>
+<h3 id="s-19">10.1 Vite 配置要点</h3>
+<ul>
+<li><code>base</code>：dev/203 模式取 <code>VITE_ROUTER_PREFIX || &#39;/&#39;</code>；生产取 <code>VITE_STATIC_PATH</code>（<code>/skills/</code>）。</li>
+<li>构建：<code>outDir: &#39;dist/skills&#39;</code>、<code>cssCodeSplit: false</code>、<code>format: &#39;iife&#39;</code>、<code>inlineDynamicImports: true</code> —— <strong>单 IIFE 包产物</strong>（适配静态站点发布）。</li>
+<li>dev server：<code>0.0.0.0:3000</code>，代理 <code>/api/</code> → <code>VITE_API_BASE</code>；<code>/rest/</code> → <code>VITE_PROXY_REST_TARGET</code>（默认 <code>https://skillstest-dataset.developer.huaweicloud.com</code>，并改写 origin/referer、剥离条件请求头）。</li>
+</ul>
+<h3 id="s-20">10.2 环境矩阵</h3>
+<table>
+<thead>
+<tr>
+<th>变量</th>
+<th>development</th>
+<th>203（build:test）</th>
+<th>production</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>VITE_API_BASE</code></td>
+<td>空（走 dev 代理）</td>
+<td><code>https://skillstest-dataset.developer.huaweicloud.com</code></td>
+<td><code>https://skills-dataset.developer.huaweicloud.com</code></td>
+</tr>
+<tr>
+<td><code>VITE_SHELL_BASE</code></td>
+<td><code>https://devstation.ulanqab.huawei.com/aishell</code></td>
+<td>同左</td>
+<td><code>https://devstation.connect.huaweicloud.com/aishell</code></td>
+</tr>
+<tr>
+<td><code>VITE_STATIC_PATH</code></td>
+<td>—</td>
+<td><code>/skills/</code></td>
+<td><code>/skills/</code></td>
+</tr>
+<tr>
+<td><code>VITE_GITHUB_SKILL_REPO_BASE</code></td>
+<td>github.com/huaweicloud/huaweicloud-skills/blob/master</td>
+<td>同左</td>
+<td>同左</td>
+</tr>
+<tr>
+<td>页头/jQuery/BaseUI CSS</td>
+<td>ulanqab 测试 CDN</td>
+<td>生产 CDN</td>
+<td>生产 CDN</td>
+</tr>
+</tbody></table>
+<h3 id="s-21">10.3 Docker 部署链路</h3>
+<ol>
+<li><strong>builder</strong>：node:24-alpine，<code>npm install --legacy-peer-deps</code> → <code>npx vite build</code>。</li>
+<li><strong>运行镜像</strong>：nginx alpine；删除默认 nginx 配置，<code>printf</code> 生成全新主配置（temp 路径全部迁往 <code>/tmp/nginx_cache/</code>，<code>chown 101:101</code>，非 root 运行，<code>EXPOSE 8080</code>）。</li>
+<li><strong>nginx server 配置</strong>：<ul>
+<li>gzip（&gt;1KB，level 6）；<code>/assets/</code> 静态资源 <code>365d immutable</code>；<code>index.html</code>/<code>404.html</code> 禁缓存。</li>
+<li>三个反代：<code>/aishell/</code> → devstation（AI Shell 同源代理，cookie 域/路径改写）；<code>/api/</code> → <code>https://data.skills.topxtopx.com/</code>；<code>/rest/</code> → <code>https://skillstest.developer.huaweicloud.com</code>。</li>
+<li>SPA 兜底 <code>try_files ... /index.html</code>；<code>error_page 404 /404.html</code>（internal + 禁缓存，规避对象存储 AccessDenied 泄露）；5xx → <code>/50x.html</code>。</li>
+</ul>
+</li>
+<li><strong>entrypoint</strong>：补建 temp 目录后 <code>exec nginx</code>。</li>
+</ol>
+<h2 id="s-22">11. 测试体系</h2>
+<ul>
+<li>运行：<code>npm test</code>（vitest run）/ <code>npm run test:watch</code>；另有一个 <strong>Node 原生断言脚本</strong> <code>tests/commandValidator.test.mjs</code>（<code>node tests/commandValidator.test.mjs</code> 单独跑，不被 vitest include 匹配）。</li>
+<li>配置：happy-dom 环境、<code>globals: true</code>、<code>css: true</code>（支持 computed style 断言）；<code>setup.js</code> 全局 mock vue-router；<code>helpers.js</code> 提供 <code>mountWithPlugins</code> / <code>createAxiosMock</code>。</li>
+<li>覆盖（33 个测试文件）：<ul>
+<li><strong>组件测试</strong>：CategorySection（分类排序/前 8 项/展开收起/数量接口/降级）、Footer、NavBar（导航项守卫/移动端菜单）、SkillDetailDialog（12 用例：detail 接口、install 计数、关闭/遮罩/Esc、作者字段优先级）、SkillDetailDisclaimer（免责声明路径尾斜杠归一，回归 <code>/skills//</code> 403）。</li>
+<li><strong>单元测试</strong>：<code>categoryNames</code>（映射/排序/URL 双向解析/折叠阈值）、<code>communityCategory</code>（parent_id 与 category_id 互斥）、<code>communityRankingApi</code>、<code>ranking</code>（分页窗口/趋势判定/分数清洗）、<code>timeUtils</code>、<code>ubaService</code>、<code>router</code>（/ranking 命中、/practice 不匹配）、<code>notFoundPage</code>（404.html 存在且进构建产物）等。</li>
+<li><strong>样式回归测试</strong>（css:true 断言 computed style）：榜单英雄区 44px 渐变裁切、趋势色 up <code>#FFA609</code> / down <code>#D94838</code>、前三名奖牌图、社区图标 26 色确定性配色、download_enabled 开关（隐藏下载数/按钮/Tab 且不泄露 zip 直链）等。</li>
+</ul>
+</li>
+<li>覆盖率排除入口/路由/配置文件；v8 provider + text/html/lcov 报告。</li>
+</ul>
+<h2 id="s-23">12. 已知遗留项（代码审读发现）</h2>
+<ul>
+<li><code>Community.vue</code> 中约 350 行硬编码 mock <code>skills</code> 演示数据已无引用（死代码）；<code>HotSkills.sortSkills</code>、<code>SolutionCarousel.showModal/copyCommand</code> 为保留未用代码。</li>
+<li><code>AIShellPanel.vue</code> 组件已实现（含 postMessage 协议、拖拽调宽、上下文同步），但当前未被任何视图 import——待接入。</li>
+<li><code>.env.*</code> 中 <code>VITE_APP_ECO_SECURITY</code> 为 1.0.48，而 index.html 硬编码 eco-security.js 1.0.45（变量未被使用）。</li>
+<li>index.html 保留一段旧版内联搜索面板代码（NavBar 内 <code>.search-panel</code> 未渲染）。</li>
+<li>ToolsSection 卡片区模板已注释（仅剩标题），样式类预留。</li>
+</ul>
+<hr>
+<h1 id="s-24">第二部分 接口设计</h1>
+<blockquote>
+<p>覆盖范围：HDSkillPortal 前台实际调用的全部后端接口（<code>project/backend</code> 提供的 <code>hdskillservice</code> servlet 体系），以及两条外部服务接口。
+所有接口经 <code>src/utils/request.js</code>（axios 实例，<code>baseURL = VITE_API_BASE</code>，超时 10s，408/429/500/502/503/504 重试 2 次）发出；dev 环境经 vite 代理，测试/生产直连。</p>
+</blockquote>
+<h2 id="s-25">1. 全局约定</h2>
+<h3 id="s-26">1.1 URL 与前缀</h3>
+<ul>
+<li>前缀：<code>/rest/developer/servlet/hdskillservice/v1</code>（下文简写为 <code>/v1</code>）。</li>
+<li>鉴权：<code>/rest/developer/servlet/hdskillservice/**</code> 全部 permitAll（匿名可调）；<code>/rest/developer/manager/hdskillservice/v1/**</code>（管理端）需 JWT，门户不调用。</li>
+<li>代理链路：dev <code>/rest/</code> → <code>VITE_PROXY_REST_TARGET</code>；容器内 <code>/rest/</code> → <code>https://skillstest.developer.huaweicloud.com</code>；<code>/api/</code> → <code>https://data.skills.topxtopx.com/</code>。</li>
+</ul>
+<h3 id="s-27">1.2 响应包装（⚠️ 两种体系并存）</h3>
+<table>
+<thead>
+<tr>
+<th>体系</th>
+<th>结构</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>社区接口</td>
+<td><code>{ &quot;code&quot;: 0, &quot;data&quot;: ... }</code>（无 message；install 例外 code=200）</td>
+<td>community-skills/*</td>
+</tr>
+<tr>
+<td>官方 Skill 接口</td>
+<td><strong>裸返回</strong>（数组 / Map，无 code/data 包装）</td>
+<td>skills、skill/search、categories、cases 等</td>
+</tr>
+<tr>
+<td>管理端/全局异常</td>
+<td><code>ApiResponse { code(字符串如 &quot;HD.00000000&quot;), message, data, traceId }</code></td>
+<td>门户不调用，仅背景</td>
+</tr>
+</tbody></table>
+<h3 id="s-28">1.3 序列化命名（⚠️ snake_case 与 camelCase 并存）</h3>
+<ul>
+<li>后端 Jackson 全局 <code>SNAKE_CASE</code>；社区搜索/详情出参为 snake_case（<code>total_elements</code>、<code>skill_id</code>）。</li>
+<li><strong>排行榜 ranking / ranking/trend 出参显式 <code>@JsonProperty</code> 改为 camelCase</strong>（<code>totalElements</code>、<code>skillId</code>、<code>previousRanking</code>、<code>rankChange</code>、<code>periodAt</code>）——前端 <code>utils/ranking.js</code> 做 camelCase/snake_case 双兼容适配。</li>
+</ul>
+<h3 id="s-29">1.4 分页字段（⚠️ number 语义分裂）</h3>
+<ul>
+<li>社区 search / ranking / trend：<code>{ content, total_elements|totalElements, total_pages|totalPages, number(0基), size }</code>。</li>
+<li><code>/v1/skills</code> 与 <code>/v1/skill/search-skills</code>：<code>{ content, total_pages, total_elements, number(**1 基**), size }</code>。</li>
+<li>页码一律 1 基传参；size 上限见各接口（10/20/50/100/5000 不等）。</li>
+</ul>
+<h3 id="s-30">1.5 错误码约定</h3>
+<ul>
+<li><code>HD.00000000</code> 成功；<code>HD.15110001</code> 参数校验失败（400）；<code>HD.15120006</code> 未登录（401）；<code>HD.15130009</code> 任务运行冲突；<code>HD.15140001</code> 资源不存在（404）/内部错误（500）；<code>HD.15140007</code> 上传超限（400）。</li>
+<li>社区 servlet 接口不做参数校验：业务失败多以 <code>data=null</code> + <code>code=0</code> 表达，或 HTTP 404。</li>
+</ul>
+<h3 id="s-31">1.6 全局业务开关</h3>
+<p><code>skill.community.download-enabled</code>（默认 true）：关闭时社区列表/详情的 <code>install_count</code>、<code>install_command</code> 返回 null，install 接口不计数。</p>
+<h2 id="s-32">2. 官方 Skill 库接口（门户前台主链路）</h2>
+<h3 id="s-33">2.1 热门 Skills 列表 — <code>POST /v1/skills</code></h3>
+<ul>
+<li>调用方：<code>components/HotSkills.vue</code>（首页热门楼层）。</li>
+<li>请求体：<code>{ page: 1, size: 8|9 }</code>（size clamp [1,<strong>20</strong>]，默认 9）。</li>
+<li>固定过滤 <code>portal_status=1</code>；排序 <code>is_pinned DESC, cli_copy_count DESC, view_count DESC, last_updated_at DESC</code>。</li>
+<li>响应（裸 Map）：<code>{ content: [SkillListVO], total_pages, total_elements, number(**1 基**), size }</code>。</li>
+<li>SkillListVO 关键字段：<code>skill_id, skill_name, name_cn, description, summary_cn, tags(逗号原串), cli_copy_count, view_count, last_updated_at, owner, repo, ref_branch, platform(&quot;gitcode&quot;兜底), repo_url, category_l1_id, category_l2_id, category_l2_name_cn, is_pinned, portal_status, find_skill_count(null)</code>。</li>
+</ul>
+<h3 id="s-34">2.2 置顶 Skill — <code>GET /v1/skills/pinned</code></h3>
+<ul>
+<li>调用方：<code>components/HeroSection.vue</code>。</li>
+<li>无参数；返回裸 SkillInfoVO（字段同 2.6）。规则：<code>is_pinned=1</code> 优先，否则按复制量→浏览量→更新时间取第一；完全无数据 HTTP 404（前端回退硬编码命令）。</li>
+</ul>
+<h3 id="s-35">2.3 Skill 详情 — <code>GET /v1/skills/{skillName}</code>（支持 <code>/**</code> 路径通配）</h3>
+<ul>
+<li>调用方：<code>views/SkillDetail.vue</code>；query：<code>platform</code>（默认 &quot;github&quot;）、<code>fullSkillId</code>（可选，优先）。</li>
+<li>查找顺序：skillId 精确 → skillName 兜底（可带 platform 过滤）；命中则 <strong>view_count + 1</strong>；未命中 404。</li>
+<li>返回裸 SkillInfoVO：<code>skill_id, skill_name, name_cn, description, tags, skill_md_content, cli_copy_count, view_count, last_updated_at, owner, repo, ref_branch, skill_path, is_product, is_case, category_l1_id, category_l2_id, category_l2_name_cn, category_l2_name_en, is_pinned, platform, repo_url, is_hot, portal_status</code>。</li>
+</ul>
+<h3 id="s-36">2.4 Skill 搜索（导航栏）— <code>POST /v1/skill/search</code>（亦支持 GET）</h3>
+<ul>
+<li>调用方：<code>components/NavBar.vue</code>；body <code>{ keyword, limit }</code>（桌面 1000 / 移动 100；clamp [1,<strong>5000</strong>]，默认 1000；GET 参数优先）。</li>
+<li>keyword 空白 → 空数组；<code>skill_name</code> 忽略大小写包含匹配。</li>
+<li>响应：裸数组 <code>SkillInfoVO[]</code>（前端取 skill_id/skill_name/owner/repo/ref_branch/platform/repo_url）。</li>
+</ul>
+<h3 id="s-37">2.5 Skills 分页搜索（列表页）— <code>POST /v1/skill/search-skills</code></h3>
+<ul>
+<li>调用方：<code>views/SkillsList.vue</code>（列表查询）、<code>components/CategorySection.vue</code>（仅取 total_elements 当分类计数，<code>{category_l1_id, sort:&#39;hot&#39;, page:1, size:1}</code>）。</li>
+<li>请求体 <code>SearchSkillsRequest</code>：</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>必填</th>
+<th>默认</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>keyword</code></td>
+<td>否</td>
+<td>null</td>
+<td>skill_name / description 忽略大小写模糊</td>
+</tr>
+<tr>
+<td><code>category_l1_id</code></td>
+<td>否</td>
+<td>null</td>
+<td>一级分类；<code>&quot;__other__&quot;</code>=无一级分类</td>
+</tr>
+<tr>
+<td><code>category_l2_id</code></td>
+<td>否</td>
+<td>null</td>
+<td>二级分类；<code>&quot;other&quot;</code>=该一级下无二级</td>
+</tr>
+<tr>
+<td><code>sort</code></td>
+<td>否</td>
+<td>&quot;hot&quot;</td>
+<td>hot / popular（仅无 keyword 时生效）</td>
+</tr>
+<tr>
+<td><code>page</code></td>
+<td>否</td>
+<td>1</td>
+<td>1 基</td>
+</tr>
+<tr>
+<td><code>size</code></td>
+<td>否</td>
+<td>20</td>
+<td>clamp [1,<strong>100</strong>]；前端传 12</td>
+</tr>
+</tbody></table>
+<ul>
+<li>固定 <code>portal_status=1</code>；响应（裸 Map）：<code>{ content:[SkillListVO], total_pages, total_elements, number(**1 基**), size }</code>。</li>
+<li>排序：hot = is_pinned↓ + cli_copy_count↓ + view_count↓ + last_updated_at↓；popular = is_pinned↓ + view_count↓ + cli_copy_count↓ + last_updated_at↓。</li>
+</ul>
+<h3 id="s-38">2.6 分类树 — <code>GET /v1/categories</code></h3>
+<ul>
+<li>调用方：<code>components/CategorySection.vue</code>、<code>views/SkillsList.vue</code>。</li>
+<li>响应：裸数组 <code>HdSkillCategoryVO[]</code>：<code>{ id, parent_id, level, name_en, name_cn(空回退 name_en), sort_order, portal_status, children }</code>。</li>
+<li>规则：一二级均按 name_cn ASC；一级下存在「无二级的 skill」→ 追加虚拟二级 <code>{id:&quot;other&quot;, name_cn:&quot;其他&quot;}</code>；存在「无一级的 skill」→ 末尾追加虚拟一级 <code>{id:&quot;__other__&quot;, name_cn:&quot;其他&quot;}</code>。</li>
+</ul>
+<h3 id="s-39">2.7 案例列表 — <code>GET /v1/cases</code></h3>
+<ul>
+<li>调用方：<code>components/SolutionCarousel.vue</code>。</li>
+<li>过滤 <code>is_deleted=false &amp;&amp; portal_status=1</code>，按 <code>position ASC</code>；返回裸数组：<code>{ id, title, description, tags(逗号串), skill_ids(逗号串), skill_names, video_url, image_url, position, portal_status }</code>；失败前端回退 5 条内置案例。</li>
+</ul>
+<h3 id="s-40">2.8 ZIP 下载地址 — <code>POST /v1/skills/package/download-url</code></h3>
+<ul>
+<li>调用方：<code>HeroSection.vue</code>、<code>SkillDetail.vue</code>；body <code>{ skill_id }</code>（空白 → 404）。</li>
+<li>找不到 skill 或 <code>fs_storage_path</code> 空 → 404；响应 <code>{ download_url }</code> = <code>skill.download-url</code> 基址 + fs_storage_path。</li>
+</ul>
+<h3 id="s-41">2.9 SKILL.md 内容 — <code>POST /v1/gitcode-cache/skill-md</code></h3>
+<ul>
+<li>调用方：<code>views/SkillDetail.vue</code>；body <code>{ owner, repo, path, branch? }</code>（branch 默认 &quot;main&quot;）。</li>
+<li>命中：owner+repo+branch 匹配且 <code>skill_path = path</code> 且 <code>skill_md_fetched=1</code>；分支回退链：请求分支 → master → main。纯 DB 读。</li>
+<li>响应 <code>{ data: SKILL.md 原文, branch: 实际命中分支, updated_at, success }</code>；缺参 → <code>{data:&quot;&quot;, branch:&quot;main&quot;, updated_at:&quot;&quot;, success:false}</code>。</li>
+</ul>
+<h3 id="s-42">2.10 浏览/复制计数 — <code>/v1/obs/*</code>（ObsProxyController，读写 skill_info 表）</h3>
+<p>调用方：<code>utils/skillViewCount.js</code>；body 均为 <code>{ skill_id, device_id }</code>：</p>
+<table>
+<thead>
+<tr>
+<th>接口</th>
+<th>方法</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/v1/obs/viewcounts</code></td>
+<td>GET</td>
+<td>批量 <code>{ data:[{skill_id, view_count, cli_copy_count}], success }</code>；异常 <code>{success:false}</code></td>
+</tr>
+<tr>
+<td><code>/v1/obs/viewcounts/increment</code></td>
+<td>POST</td>
+<td>浏览量 +1；<strong>Redis 30 分钟去重</strong>（key <code>viewcount:limit:&lt;device&gt;:&lt;skill_id&gt;</code> TTL 1800s；device_id 空→不去重）；响应 <code>{ success, click_count }</code>；skill 不存在 404</td>
+</tr>
+<tr>
+<td><code>/v1/obs/copycounts/increment</code></td>
+<td>POST</td>
+<td>复制量 +1；同上去重（前缀 copycount）；响应 <code>{ success, cli_copy_count }</code></td>
+</tr>
+<tr>
+<td><code>/v1/obs/findcounts/increment</code></td>
+<td>POST</td>
+<td>安装量 +1（门户暂未使用）；响应 <code>{ success, install_count }</code></td>
+</tr>
+</tbody></table>
+<h2 id="s-43">3. 社区 Skills 接口（<code>src/api/community.js</code> 封装）</h2>
+<h3 id="s-44">3.1 分类列表 — <code>POST /v1/community-skills/categories</code></h3>
+<ul>
+<li>调用方：<code>views/Community.vue</code>（POST 空 body，树模式）。</li>
+<li>请求：<code>{ parent_id? }</code> —— 传非空则返回该父下子分类平铺；不传返回一级父子树（一级 <code>skill_count</code> = 自身+子级之和；仅统计 <code>status=&#39;approved&#39;</code>；按 <code>sort_order ASC</code>）。</li>
+<li>响应：<code>{ code:0, data: [ { id, name_cn(空回退 name_en), name_en, level(1/2), skill_count, children } ] }</code>。</li>
+</ul>
+<h3 id="s-45">3.2 社区搜索 — <code>POST /v1/community-skills/search</code></h3>
+<ul>
+<li>调用方：<code>views/Community.vue</code>（经 <code>buildSkillSearchParams</code>：固定 <code>status:&#39;approved&#39;</code>、<code>page:1</code>、<code>size:12</code>；二级→<code>category_id</code>，一级→<code>parent_id</code>，<strong>互斥</strong>）。</li>
+<li>请求体：<code>{ keyword?, category_id?, parent_id?, status?(&quot;approved&quot;), sort?(&quot;latest&quot;), page?(1基), size?(默认12, clamp [1,100]) }</code>。</li>
+<li>keyword LIKE 匹配 skill_name / creator_name / description（⚠️ 未转义 <code>%</code>/<code>_</code>）；sort：latest→created_at↓；hot→<code>view_count + install_count*3 + like_count*5</code>↓；popular→view_count↓。</li>
+<li>响应：<code>{ code:0, data: { content:[CommunitySkillVO], total_elements, total_pages, number(**0 基**), size } }</code>。</li>
+<li>CommunitySkillVO：<code>id, skill_name, description, category_name, creator_name, status, is_installable, tags(List), version, skill_icon, icon_color_gradient(List), view_count, install_count(开关关时 null), created_at, updated_at, install_command(开关关时 null), download_enabled</code>。</li>
+</ul>
+<h3 id="s-46">3.3 社区详情 — <code>POST /v1/community-skills/detail</code></h3>
+<ul>
+<li>调用方：<code>components/SkillDetailDialog.vue</code>；body <code>{ skill_id }</code>。</li>
+<li>规则：<strong>每次调用 view_count 无条件 +1（无去重）</strong>，返回值 = DB 值+1；skill 不存在 → <code>data=null</code>、code 仍 0（前端走 <code>load-error</code> 降级）。</li>
+<li>响应 data（CommunitySkillDetailVO）：<code>id, skill_name, summary, description, creator_name, source_platform, category_id, category_name, tags, version, skill_md_content, capabilities:[{name,description}], example_usage, skill_icon, icon_color_gradient, view_count, install_count, like_count, is_installable, install_command, download_enabled, created_at, updated_at</code>。</li>
+</ul>
+<h3 id="s-47">3.4 安装量上报 — <code>POST /v1/community-skills/install</code></h3>
+<ul>
+<li>调用方：<code>Community.vue</code> / <code>SkillDetailDialog.vue</code>；body <code>{ skill_id, device_id: getDeviceId() }</code>。</li>
+<li>响应：<code>{ code:**200**, data: { install_count } }</code>（⚠️ code=200 与其他社区接口的 0 不同）。</li>
+<li>规则：skill 不存在 → <code>data=null</code>；<code>download_enabled=false</code> → <code>install_count=null</code> 不计数；<strong>Redis 30 分钟去重</strong>（key <code>installSkill_&lt;skillId&gt;_&lt;deviceId&gt;</code>，NX+EXPIRE 1800s；窗口内重复返回当前值；device_id 空则每次 +1；Redis 异常降级照常计数）；SQL 原子自增 <code>COALESCE(install_count,0)+1</code>。</li>
+</ul>
+<h3 id="s-48">3.5 排行榜（实时口径）— <code>POST /v1/community-skills/ranking</code></h3>
+<ul>
+<li>前端封装存在（<code>fetchRanking</code>）但页面当前用 trend 版。</li>
+<li>请求 <code>{ page(1基), size(clamp[1,100], 默认12) }</code>；响应 <code>{ code:0, data: { content, totalElements, totalPages, number(0基), size } }</code>（<strong>camelCase</strong>）。</li>
+<li>行（SkillRankingItemVO，camelCase）：<code>ranking(全局名次=跨页序), skillId, creatorName, skillName, categoryName, version, totalScore(BigDecimal), submittedAt(=created_at), updatedAt</code>；<strong>不返回 creatorAccount</strong>（安全整改 Issue #46）。</li>
+<li>名次计算：取每个 skill「最新成功评估版本」（version_key = major<em>10000+minor</em>100+patch 数值比较）内最高分；<code>ORDER BY score DESC, skill_id</code>（同分稳定）；评分源 <code>hd_community_skill_eval</code>（status=&#39;SUCCESS&#39; 且版本匹配 <code>^\d{1,2}\.\d{1,2}\.\d{1,2}$</code>）。</li>
+</ul>
+<h3 id="s-49">3.6 排行榜趋势（快照口径）— <code>POST /v1/community-skills/ranking/trend</code></h3>
+<ul>
+<li>调用方：<code>views/Ranking.vue</code>（<code>fetchRankingTrend</code>；<code>buildRankingQuery</code> 把空 keyword 省略）。</li>
+<li>请求：<code>{ page(1基), size(clamp[1,100]), keyword? / creator_account? / skill_name? }</code>（snake_case 为主，<code>@JsonAlias</code> 兼容 camelCase；keyword 为 OR 匹配 skill_name / creator_name / creator_account，范围本期 TOP200）。</li>
+<li>响应：<code>{ code:0, data: { content, totalElements(=过滤后上榜条数，≤serve-size), totalPages(total=0 时为 0), number(0基), size } }</code>（camelCase）。</li>
+<li>行（SkillRankingTrendItemVO，camelCase）：<code>ranking, previousRanking(null=新上榜), rankChange(=previousRanking-ranking, 正数=上升), periodAt(快照 ranked_at UTC→Asia/Shanghai，全链路唯一时区转换点), skillId, creatorName, skillName, categoryName, version, totalScore, submittedAt, updatedAt</code>。</li>
+<li>数据源：快照表 <code>hd_community_skill_rank</code>（每日 0 点定时任务生成，<code>ranking &lt;= serve-size(默认200)</code>）；过滤值经 <code>RankingFilterUtils.toLike</code> 转义（小写、%!_<code>\ 转义、</code>ESCAPE &#39;!&#39;<code>）；</code>ORDER BY r.ranking`；分页与 count 共用 WHERE。</li>
+<li>配套管理端点（运维用，门户不调）：<code>POST /rest/developer/manager/hdskillservice/v1/ranking/snapshot/trigger</code>（JWT；<code>HD.15130009</code> 并发冲突）。</li>
+</ul>
+<h2 id="s-50">4. 外部服务接口</h2>
+<table>
+<thead>
+<tr>
+<th>接口</th>
+<th>方法</th>
+<th>调用方</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>https://api.developer.myhuaweicloud.com/api-guest/v1/aidevspace/skill-install-link</code></td>
+<td>POST <code>{name}</code></td>
+<td>SkillDetail.vue「前往 AI Shell」</td>
+<td>返回 <code>data.url</code> 新窗口打开</td>
+</tr>
+<tr>
+<td><code>/aishell/</code> iframe</td>
+<td>—</td>
+<td>AIShellPanel.vue（待接入）</td>
+<td>nginx 反代 devstation；postMessage 协议 <code>install-skill / context-update / login-status / ticket</code></td>
+</tr>
+</tbody></table>
+<h2 id="s-51">5. 接口契约注意点（前后端联调必读）</h2>
+<ol>
+<li><strong>code 口径</strong>：社区 install <code>code=200</code>，其余社区接口 <code>code=0</code>，官方 Skill 接口裸返回——<code>postJson</code> 只认 2xx，业务 code 由页面自行判断。</li>
+<li><strong>number 基数分裂</strong>：社区系 0 基、<code>/skills</code> 与 <code>/skill/search-skills</code> 1 基；<code>utils/ranking.js</code> 已做双兼容 + clamp [1,totalPages]。</li>
+<li><strong>命名分裂</strong>：排行榜 camelCase，社区搜索/详情 snake_case；前端适配层（<code>adaptRankingItem</code>、<code>adaptSkillVO</code>）统一消化。</li>
+<li><strong>去重口径不一致</strong>：detail 接口浏览量无去重（每次 +1）；install / obs viewcount / copycount 均有 Redis 30 分钟去重——前端传稳定 <code>device_id</code>（localStorage UUID）是去重生效的前提。</li>
+<li><strong>size 上限分层</strong>：<code>/skills</code> 20、<code>/skill/search-skills</code> 100、社区 search/ranking/trend 100、<code>/skill/search</code> limit 5000。</li>
+<li><strong>download-enabled 总开关</strong>：关闭时社区 install_count/install_command 为 null、install 不计数——前端 <code>download_enabled</code> 驱动隐藏下载数/按钮/Tab（回归测试保护）。</li>
+<li><strong>安全</strong>：ranking/trend 不返回 creatorAccount（Issue #46）；搜索 keyword 的 LIKE 转义仅 trend 接口规范（ESCAPE &#39;!&#39;），社区 search 未转义 <code>%</code>/<code>_</code>（已知差异）。</li>
+</ol>
+<h2 id="s-52">6. 前端调用点索引</h2>
+<table>
+<thead>
+<tr>
+<th>模块</th>
+<th>文件</th>
+<th>接口</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>首页 Hero</td>
+<td><code>components/HeroSection.vue</code></td>
+<td><code>GET /skills/pinned</code>、<code>POST /skills/package/download-url</code></td>
+</tr>
+<tr>
+<td>案例轮播</td>
+<td><code>components/SolutionCarousel.vue</code></td>
+<td><code>GET /cases</code></td>
+</tr>
+<tr>
+<td>热门 Skills</td>
+<td><code>components/HotSkills.vue</code></td>
+<td><code>POST /skills</code></td>
+</tr>
+<tr>
+<td>分类楼层</td>
+<td><code>components/CategorySection.vue</code></td>
+<td><code>GET /categories</code>、<code>POST /skill/search-skills</code>（取 total）</td>
+</tr>
+<tr>
+<td>全站搜索</td>
+<td><code>components/NavBar.vue</code></td>
+<td><code>POST /skill/search</code></td>
+</tr>
+<tr>
+<td>列表页</td>
+<td><code>views/SkillsList.vue</code></td>
+<td><code>GET /categories</code>、<code>POST /skill/search-skills</code></td>
+</tr>
+<tr>
+<td>详情页</td>
+<td><code>views/SkillDetail.vue</code></td>
+<td><code>GET /skills/{name}</code>、<code>POST /gitcode-cache/skill-md</code>、<code>POST /obs/viewcounts/increment</code>、<code>POST /obs/copycounts/increment</code>、<code>POST /skills/package/download-url</code>、外部 skill-install-link</td>
+</tr>
+<tr>
+<td>社区页</td>
+<td><code>views/Community.vue</code> + <code>api/community.js</code></td>
+<td><code>categories / search / install</code></td>
+</tr>
+<tr>
+<td>详情弹窗</td>
+<td><code>components/SkillDetailDialog.vue</code></td>
+<td><code>detail / install</code></td>
+</tr>
+<tr>
+<td>榜单页</td>
+<td><code>views/Ranking.vue</code></td>
+<td><code>ranking/trend</code>（+ 弹窗 detail）</td>
+</tr>
+<tr>
+<td>计数工具</td>
+<td><code>utils/skillViewCount.js</code></td>
+<td><code>GET /obs/viewcounts</code>、<code>POST /obs/{view,copy}counts/increment</code></td>
+</tr>
+</tbody></table>
+<hr>
+<h1 id="s-53">第三部分 功能设计</h1>
+<blockquote>
+<p>面向终端用户的功能全集：按「全站公共 → 各页面」组织，并给出功能矩阵与降级策略。</p>
+</blockquote>
+<h2 id="s-54">1. 产品定位</h2>
+<p>面向开发者/创作者的华为云 Skills 门户：</p>
+<ul>
+<li><strong>云服务 Skills</strong>（官方）：浏览华为云官方 Skill 库，支持搜索、分类筛选、排序、命令安装/ZIP 下载；</li>
+<li><strong>社区 Skills</strong>（创作者）：浏览社区公开作品，搜索/分类/分页，查看详情与安装；</li>
+<li><strong>Skill 创新赛榜单</strong>：TOP200 排名、得分、名次升降趋势；</li>
+<li>辅助能力：全站搜索、AI Shell 助手入口（规划中）、浏览/复制/安装统计、埋点分析、服务声明。</li>
+</ul>
+<h2 id="s-55">2. 全站公共功能</h2>
+<h3 id="s-56">2.1 导航栏（NavBar）</h3>
+<ul>
+<li>三段结构：站点信息栏（「中国站」+ 区域下拉）→ 主导航（logo、云 Skills 库(Beta)、云服务 Skills、社区 Skills、搜索框）→ 各弹层。</li>
+<li>logo → 新开华为云官网；「云 Skills 库」→ 新开门户首页；主导航 router-link 跳 <code>/list</code>、<code>/community</code>。</li>
+<li><strong>全站搜索</strong>：点击只读搜索框展开全屏搜索弹窗（桌面 max-width 1036px；移动端独立面板）：<ul>
+<li>输入 300ms 防抖 → <code>POST /skill/search {keyword, limit}</code>（桌面 limit 1000 / 移动 100）；</li>
+<li>结果项：skill 名 + 关键词 <code>&lt;mark&gt;</code> 高亮；↑/↓ 键盘循环高亮、Enter 跳转（无高亮取第一项）、Esc/点外部/清空按钮关闭；</li>
+<li>选中后：先写 <code>sessionStorage[&#39;skill_&lt;name&gt;_&lt;platform&gt;&#39;]</code> 缓存（owner/repo/branch/platform/repo_url），新开详情页并置空 opener；</li>
+<li>埋点 <code>click_search-input</code> / <code>click_search-result</code>。</li>
+</ul>
+</li>
+<li>移动端（≤768px）：隐藏站点信息栏与 router-link，汉堡菜单（主菜单「云服务 Skills/社区 Skills/语言」+ 子菜单）+ 独立搜索面板。</li>
+</ul>
+<h3 id="s-57">2.2 页脚（Footer）</h3>
+<p>复刻华为云官网页脚：售前热线 950808 转 1、工单/邮箱入口、三组链接（关于华为云/支持与服务/友情链接）、四个社媒二维码（hover 展开）、备案信息、「下载华为云APP」（新打开下载页）、法律声明/隐私政策。</p>
+<h3 id="s-58">2.3 外部反馈组件联动</h3>
+<ul>
+<li>页头模板带出的星级评价浮层，App.vue 用 MutationObserver 把问题文案统一改写为「您对华为云Skill官网的整体评价？」。</li>
+<li>详情页「我要反馈」→ 仓库 issues 页；「免责声明」→ 新开 <code>/华为云Skills门户服务声明.pdf</code>（社区弹窗为《华为云开发者Skills官网服务声明.pdf` 场景）。</li>
+</ul>
+<h3 id="s-59">2.4 免责声明与 404</h3>
+<ul>
+<li>免责声明 PDF 链接：<code>VITE_STATIC_PATH</code> 尾斜杠归一（回归测试保护，避免 <code>/skills//</code> 403）。</li>
+<li>404 兜底页：独立静态页（<code>noindex</code>），「返回首页」/「浏览全部 Skills」双按钮；nginx error_page 404 指向。</li>
+</ul>
+<h3 id="s-60">2.5 设备标识与统计计数</h3>
+<ul>
+<li><code>skill_device_id</code>（localStorage UUID）作为 device_id 参与浏览量/复制量/安装量上报，服务端去重（安装量同一 device 30 分钟去重）。</li>
+</ul>
+<h2 id="s-61">3. 首页（/）功能</h2>
+<p>楼层顺序：Hero → 解决方案轮播 → 最热门 Skills → 按产品域分类 → 支持主流 Agent 接入。</p>
+<h3 id="s-62">3.1 Hero 首屏（HeroSection）</h3>
+<ul>
+<li>背景视频循环播放（<code>background.mp4</code> + 底图兜底）+ 主标题「让 Agent 连接华为云 从 Skills 开始」。</li>
+<li>双 CTA：「云服务 Skills」→ <code>/list</code>；「更多行业 Skills」→ 外链盘古资产列表。</li>
+<li><strong>置顶 Skill 命令卡</strong>：<ul>
+<li>挂载时 <code>GET /skills/pinned</code> 取置顶 skill，拼两条命令：<code>npx skills add &lt;repo&gt; --skill &lt;name&gt;</code> 与 <code>npx clawhub install @huaweicloudskill/&lt;name&gt;</code>；接口失败回退硬编码 <code>huawei-cloud-find-skills</code>；</li>
+<li>Tab「命令安装 / 下载安装」切换（fadeIn）；每条命令独立复制按钮（<code>getSafeCommand</code> 校验后复制，成功 2s 绿色对勾回显）；</li>
+<li>下载 Tab：3 步说明 + 下载按钮 → <code>POST /skills/package/download-url {skill_id}</code> → <code>window.open(download_url,&#39;_self&#39;)</code>。</li>
+</ul>
+</li>
+</ul>
+<h3 id="s-63">3.2 解决方案轮播（SolutionCarousel）</h3>
+<ul>
+<li><code>GET /cases</code> 取案例（按 position 排序）；<strong>接口失败回退 5 条内置案例</strong>（含本地 mp4/jpg）。</li>
+<li>卡片：封面图 + 播放按钮、标题、场景描述（2 行截断 + 溢出 tooltip）、「查看案例所用的 N 个 Skills」。</li>
+<li>轮播交互：左右按钮（≤768 隐藏）、鼠标拖拽、触摸滑动；<code>transform: translateX</code> 轨道 + 边界钳制 + 尾部留白补齐；resize 重算。</li>
+<li>视频弹窗：点封面 Teleport 全屏遮罩播放（autoplay+controls），关闭即暂停复位；封面/视频缺省兜底图。</li>
+<li>Skills 气泡：桌面 hover（200ms 延迟关闭）/移动端点击切换（遮罩弹窗 + 滚动锁）：<ul>
+<li>列出案例全部 skills（点击 → 匹配 <code>allSkills</code> 缓存 → 写 <code>skill_&lt;name&gt;</code> → 新开详情页）；</li>
+<li>「复制全部skills」：把每个 skill 的安装命令以 <code>&amp;&amp;</code> 拼接复制（2s 复位）。</li>
+</ul>
+</li>
+<li>埋点：楼层曝光 / <code>click_copy-all-commands</code> / <code>click_play-video</code> / <code>click_skill-name</code>。</li>
+</ul>
+<h3 id="s-64">3.3 最热门 Skills（HotSkills）</h3>
+<ul>
+<li><code>POST /skills {page:1, size: 8/9}</code>（&gt;1024px 取 9，否则 8）→ 热门卡片网格（3→2→1 列）。</li>
+<li>卡片：ID（单行截断）、描述（2 行截断 + 溢出 tooltip）、标签行（二级分类前置）、统计（复制量/浏览量/相对更新时间）。</li>
+<li>点击卡片：写 <code>sessionStorage[&#39;skill_&lt;name&gt;&#39;]</code> → 新开详情页；「查看更多」：写 <code>allSkills</code> → 新开 <code>/list</code>。</li>
+<li>溢出检测：<code>scrollWidth/scrollHeight</code> 判定，仅溢出才显示 tooltip；tooltip 可悬停保持、滚动隐藏。</li>
+</ul>
+<h3 id="s-65">3.4 按产品域查看（CategorySection）</h3>
+<ul>
+<li><code>GET /categories</code> 分类树 → <code>CATEGORY_DISPLAY_ORDER</code> 固定 17 项顺序排序；默认显示前 8 项，可「展开全部/收起」。</li>
+<li>每个分类格并发请求 <code>POST /skill/search-skills {category_l1_id, sort:&#39;hot&#39;, page:1, size:1}</code> 取 <code>total_elements</code> 作为数量徽标（<code>Promise.allSettled</code> + 缓存与并发去重；失败降级「0 Skills」仍可点击）。</li>
+<li>点击分类 → <code>router.push(&#39;/list?category=&lt;分类展示名&gt;&#39;)</code> 并回顶；与列表页 URL 参数互通。</li>
+</ul>
+<h3 id="s-66">3.5 支持主流 Agent 接入（ToolsSection）</h3>
+<p>当前为静态展示楼层（渐变标题），卡片区预留未上线。</p>
+<h2 id="s-67">4. 云服务 Skills 列表页（/list）功能</h2>
+<h3 id="s-68">4.1 筛选与搜索</h3>
+<ul>
+<li>关键词搜索：300ms 防抖 → 回第 1 页重查；清除按钮。</li>
+<li>一级/二级分类联动筛选：选中一级显示其二级 chips；切换一级重置二级并回第 1 页；「重置所有」清空全部条件。</li>
+<li>排序：最热门（hot，默认）/最受欢迎（popular）。</li>
+<li>视图切换：列表/卡片双视图（移动端强制卡片并隐藏切换器）。</li>
+</ul>
+<h3 id="s-69">4.2 URL 同步</h3>
+<ul>
+<li>分类条件写入 <code>?category=一级.二级</code>（router.replace）；前进/后退/watch 回填；未知分类降级「全部」；防循环幂等闸门。</li>
+</ul>
+<h3 id="s-70">4.3 数据加载</h3>
+<ul>
+<li><code>POST /skill/search-skills {keyword?, category_l1_id?, category_l2_id?, sort, page, size:12}</code> 服务端分页（响应 <code>content/number(1基)/total_pages/total_elements</code>）。</li>
+<li>无限滚动：IntersectionObserver（rootMargin 200px）触发追加下一页；竞态 <code>requestSeq</code> 作废在途请求。</li>
+<li>空状态/加载态/「已加载全部内容」提示。</li>
+</ul>
+<h3 id="s-71">4.4 卡片行为</h3>
+<ul>
+<li>点击卡片：埋点 → 写 <code>skill_&lt;name&gt;_&lt;platform&gt;</code> 缓存 → 新开详情页。</li>
+<li>描述/ID 溢出 tooltip（hover 200ms 延迟隐藏、可悬停保持、滚动隐藏）。</li>
+</ul>
+<h2 id="s-72">5. Skill 详情页（/detail/:id）功能</h2>
+<h3 id="s-73">5.1 数据装配</h3>
+<ol>
+<li>读 <code>skill_&lt;name&gt;[_&lt;platform&gt;]</code> sessionStorage 预热信息；否则 <code>GET /skills/{skillName}?platform</code> 拉取（owner/repo/platform/repo_url/name_cn/统计初值）。</li>
+<li>进入即 <code>POST /obs/viewcounts/increment</code> 浏览量 +1（返回最新 click_count 覆盖显示）。</li>
+<li><code>POST /gitcode-cache/skill-md {owner, repo, path: skillName}</code> 取 SKILL.md（base64 或明文 + branch）→ 解码 → 解析 YAML frontmatter（metadata/description/tags）与正文 instructions。</li>
+<li>元数据卡：<code>filteredMetadata</code>（剔除 version 与空值、去引号/<code>&gt;-</code>）键值表 + MdPreview 渲染正文。</li>
+<li>三级缓存（预热信息/内容/完整详情）+ 1 分钟过期 + stale-while-revalidate 后台刷新。</li>
+</ol>
+<h3 id="s-74">5.2 Markdown 渲染管线</h3>
+<ul>
+<li>相对链接（references/ scripts/ assets/）重写为 GitHub 绝对路径（<code>VITE_GITHUB_SKILL_REPO_BASE</code>）；锚点修复；文件名反引号包裹（占位符保护管道）。</li>
+<li><code>forceExpandCodeBlocks</code>：展开 <code>&lt;details&gt;</code>、屏蔽 summary 点击、替换 md-editor 复制按钮为自定义复制；表格包横向滚动容器。</li>
+</ul>
+<h3 id="s-75">5.3 安装与下载</h3>
+<ul>
+<li>双命令（ClawHub <code>npx clawhub install @huaweicloudskill/&lt;name&gt;</code> + <code>npx skills add &lt;repo&gt; --skill &lt;name&gt;</code>）各自复制按钮（<code>getSafeCommand</code> 校验、复制量 <code>POST /obs/copycounts/increment</code> +1 并回显最新值）。</li>
+<li>下载 Tab：3 步流程 + <code>POST /skills/package/download-url</code>。</li>
+<li>「前往 AI Shell」：<code>POST https://api.developer.myhuaweicloud.com/api-guest/v1/aidevspace/skill-install-link {name}</code> → 新开返回的 url（移动端拦截并弹提示「AI Shell 为 PC 端服务」）。</li>
+<li>「前往仓库查看」/「我要反馈（issues）」：<code>buildRepoBrowseUrl/buildRepoIssuesUrl</code> 安全构造。</li>
+</ul>
+<h3 id="s-76">5.4 阅读辅助</h3>
+<ul>
+<li>右侧 h2 目录：轨道圆点/连线、点击平滑滚动 + <code>history.replaceState</code> 锚点、滚动高亮当前节（区分手动/程序滚动）。</li>
+<li>吸顶栏（scrollY &gt; 300 出现，Teleport body）：skill 名 + 前往 AI Shell/仓库；<code>backdrop-filter: blur(12px)</code>。</li>
+<li>≤1200px 隐藏目录栏；≤1280px 判定移动端（isMobile）。</li>
+</ul>
+<h2 id="s-77">6. 社区 Skills 页（/community）功能</h2>
+<h3 id="s-78">6.1 活动横幅</h3>
+<p>「Skill 创新赛」横幅（奖杯图标 + 50 万奖金池文案 + 「立即参与」外链 + 关闭按钮）；<strong>会话级关闭记忆</strong>（模块变量，刷新前不再出现）。</p>
+<h3 id="s-79">6.2 搜索与分类</h3>
+<ul>
+<li><code>POST /community-skills/categories</code> 组装「全部 + 一级（含二级 children）」级联；接口异常回退仅「全部」。</li>
+<li>搜索 350ms 防抖；<code>buildSkillSearchParams</code>：固定 <code>status:&#39;approved&#39;</code>、<code>page:1</code>、<code>size:12</code>；选中二级传 <code>category_id</code>（精确），仅一级传 <code>parent_id</code>（一级下全部），「全部」两者都不传（互斥契约）。</li>
+<li>移动端分类改为图标 + 弹层（一级格 + 二级格 + 重置/确认，<strong>双缓冲</strong>确认前不生效，body 滚动锁）。</li>
+<li>分类列表刷新后 <code>normalizeCategorySelection</code> 校正失效选中。</li>
+</ul>
+<h3 id="s-80">6.3 卡片与详情</h3>
+<ul>
+<li><code>POST /community-skills/search</code> 分页（服务端 total_pages/total_elements）：<ul>
+<li>卡片：首字母/前缀图标（26 色确定性色板或 <code>icon_color_gradient</code>）、名称、作者、摘要（2 行截断 + 溢出 tooltip）、TagsRow 标签行（自动截断 + &quot;+N&quot; hover 全文）、底部统计（版本/更新时间/安装量）。</li>
+</ul>
+</li>
+<li>卡片点击 → SkillDetailDialog 详情弹窗：<ul>
+<li><code>initialSkill</code> 兜底先渲染，<code>POST /community-skills/detail {skill_id}</code> 刷新（竞态序号；失败 <code>load-error</code> → Toast「详情加载失败，展示简要信息」）；</li>
+<li>弹窗字段：图标、名称、作者（creatorName → creator_name → creatorAccount 优先级）、分类/版本/更新时间/安装数（千分位）、描述、「服务声明」PDF、下载按钮；</li>
+<li>下载：emit <code>install</code> → <code>POST /community-skills/install {skill_id, device_id}</code>（30 分钟去重）→ 最新 <code>install_count</code> 回写弹窗与卡片；<code>download_enabled=false</code> 时隐藏下载数/按钮（不泄露 zip 直链）。</li>
+</ul>
+</li>
+<li>安装弹窗：命令安装/下载安装 Tab；命令复制（1.8s「已复制」+ Toast）；下载 Tab 占位「安装包配置中」禁用。</li>
+</ul>
+<h3 id="s-81">6.4 分页与空态</h3>
+<p>页码窗口（≤7 全显，否则 1…cur±1…total）+ 首末导航；空态 <code>no-skill.svg</code>「Skills作品内容更新中，敬请期待」。</p>
+<h2 id="s-82">7. 创新赛榜单页（/ranking）功能</h2>
+<h3 id="s-83">7.1 英雄区</h3>
+<p>黑金风背景图（PC banner.png / 移动 banner-mb.png）+ 面包屑 + 渐变金字大标题 + 赛道介绍文案。</p>
+<h3 id="s-84">7.2 榜单数据</h3>
+<ul>
+<li><code>POST /community-skills/ranking/trend {page, size, keyword?}</code>：<ul>
+<li>服务端分页（page 1 基、size 上限 100；页码 0/1 基双兼容 clamp）；</li>
+<li>keyword trim 后非空才传；服务端对「作品名/华为云账号名/账号」大小写不敏感包含匹配，范围本期 TOP200；</li>
+<li>行数据：名次（前三名奖牌图，加载失败回退数字）、华为云账号名（+ 名次升降徽标：up <code>#FFA609</code> / down <code>#D94838</code> / new；<code>rankChange null</code>=新进榜，持平不渲染）、Skill 名称（可点击 → SkillDetailDialog）、得分（BigDecimal 清洗）、提交时间（YYYY-MM-DD HH:mm:ss）；</li>
+<li><code>periodAt</code> 榜单更新时间展示。</li>
+</ul>
+</li>
+<li>竞态 <code>requestSeq</code>；搜索 300ms 防抖（输入值与生效值解耦）。</li>
+</ul>
+<h3 id="s-85">7.3 分页与空态</h3>
+<ul>
+<li>PC：每页条数下拉（10/20/50/100）+ 页码窗口 + 上下页；移动端：上一页 + <code>n/total</code> 下拉 + 下一页。</li>
+<li>空态文案优先级：错误信息 &gt; 「无搜索结果：该作品不在TOP200，试试搜索其他作品」 &gt; 「暂无数据」。</li>
+</ul>
+<h2 id="s-86">8. AI Shell 助手面板（已实现待接入）</h2>
+<ul>
+<li>右侧固定面板（默认 420px，320px~50vw 拖拽调宽并持久化），iframe 加载 <code>/aishell/?ticket=&amp;skill-id=&amp;skill-name=&amp;category=&amp;keyword=</code>（经 nginx 同源代理）。</li>
+<li>postMessage 协议：父→iframe（<code>install-skill</code>、<code>context-update</code>）；iframe→父（<code>login-status</code>、<code>ticket</code>，登录票据写 localStorage）。</li>
+<li>暴露 API：<code>expand/collapse/setContext/sendInstallCommand/isExpanded/isLoggedIn</code>；展开时挤压页面内容（<code>calc(100% - 面板宽)</code>）而非覆盖；Esc 收起；移动端 100% 宽 + 底部「收起面板」。</li>
+<li>规划接入方式：详情页「前往 AI Shell」按钮改为调 <code>sendInstallCommand(skillId)</code>。</li>
+</ul>
+<h2 id="s-87">9. 功能矩阵总览</h2>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>首页</th>
+<th>列表页</th>
+<th>详情页</th>
+<th>社区页</th>
+<th>榜单页</th>
+<th>导航栏</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>页面浏览埋点</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>搜索</td>
+<td>—</td>
+<td>✅ 300ms 防抖</td>
+<td>—</td>
+<td>✅ 350ms</td>
+<td>✅ 300ms</td>
+<td>✅ 300ms</td>
+</tr>
+<tr>
+<td>分类筛选</td>
+<td>✅（入口）</td>
+<td>✅ 一二级联动</td>
+<td>—</td>
+<td>✅ 级联+移动弹层</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>排序/视图切换</td>
+<td>—</td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>服务端分页</td>
+<td>—</td>
+<td>✅ 无限滚动</td>
+<td>—</td>
+<td>✅ 页码窗口</td>
+<td>✅ 下拉+窗口</td>
+<td>—</td>
+</tr>
+<tr>
+<td>命令复制</td>
+<td>✅ 双命令</td>
+<td>—</td>
+<td>✅ 双命令</td>
+<td>✅ 弹窗</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>ZIP 下载</td>
+<td>✅</td>
+<td>—</td>
+<td>✅</td>
+<td>✅（download_enabled）</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>浏览/复制/安装计数</td>
+<td>—</td>
+<td>—</td>
+<td>✅ +1</td>
+<td>✅ 安装+1</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>详情弹窗/详情页跳转</td>
+<td>✅</td>
+<td>✅</td>
+<td>—</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>视频播放</td>
+<td>✅ 弹窗</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>免责声明</td>
+<td>—</td>
+<td>—</td>
+<td>✅ PDF</td>
+<td>✅ 弹窗 PDF</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>URL 状态同步</td>
+<td>—</td>
+<td>✅ category</td>
+<td>✅ 锚点 replaceState</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<h2 id="s-88">10. 降级与兜底策略汇总</h2>
+<table>
+<thead>
+<tr>
+<th>依赖</th>
+<th>降级行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/skills/pinned</code> 失败</td>
+<td>Hero 回退硬编码 <code>huawei-cloud-find-skills</code> 命令</td>
+</tr>
+<tr>
+<td><code>/cases</code> 失败</td>
+<td>轮播回退 5 条内置案例（本地视频/封面）</td>
+</tr>
+<tr>
+<td>分类数量接口失败</td>
+<td>分类格显示「0 Skills」仍可点击</td>
+</tr>
+<tr>
+<td>分类树接口异常</td>
+<td>社区仅显示「全部」；列表页未知分类降级「全部」</td>
+</tr>
+<tr>
+<td>详情缓存/接口失败</td>
+<td>null 静默返回 → 空态/兜底字段（<code>huaweicloud/huaweicloud-skills</code> 默认仓库）</td>
+</tr>
+<tr>
+<td>奖牌图加载失败</td>
+<td><code>@error</code> 回退名次数字</td>
+</tr>
+<tr>
+<td>剪贴板 API 不可用</td>
+<td>隐藏 textarea + <code>document.execCommand(&#39;copy&#39;)</code></td>
+</tr>
+<tr>
+<td>UBA SDK 缺失</td>
+<td>动态注入 uba.js + console.warn</td>
+</tr>
+<tr>
+<td>非移动端功能（AI Shell）</td>
+<td>移动端弹提示拦截</td>
+</tr>
+</tbody></table>
+<hr>
+<h1 id="s-89">第四部分 页面风格设计</h1>
+<blockquote>
+<p>整站视觉语言：色彩、字体、栅格、卡片语言、组件样式、动效与响应式。色值均取自实际样式代码。</p>
+</blockquote>
+<h2 id="s-90">1. 整体视觉定位</h2>
+<p><strong>深色科技风门户</strong>：</p>
+<ul>
+<li>内容区（首页/列表/详情/社区/榜单）为深色暗黑基调（页面底色 <code>#000000</code> ~ <code>#1A1A1A</code> 区间），白色导航 + 浅灰页脚形成「三明治」结构（顶亮-中暗-底亮）。</li>
+<li>视觉关键词：暗黑、渐变高亮、等宽命令字体、噪点纹理卡片、胶囊按钮、大圆角（12~24px）。</li>
+<li>无亮/暗模式切换，单一暗色主题设计。</li>
+<li>各页面有子主题差异化：首页科技蓝青渐变、榜单黑金、社区紫（活动横幅）、导航/页脚华为云官网白色系。</li>
+</ul>
+<h2 id="s-91">2. 设计令牌（styles/main.css）</h2>
+<h3 id="s-92">2.1 品牌色</h3>
+<pre><code class="language-css">--hw-blue: #0066CC;        /* 华为云主蓝 */
+--hw-blue-light: #3399FF;
+--hw-blue-dark: #0052A3;
+--hw-orange: #FF6600;      /* 辅助橙（按钮 .hw-btn-orange） */
+--hw-orange-light: #FF8533;
+</code></pre>
+<blockquote>
+<p>实际页面运行态主题蓝多为组件内直写值（<code>#1e80ff</code>、<code>#2c6eff</code>、<code>#1890ff</code>、<code>#1476FF</code> 等，见 §7），令牌里的华为蓝主要用于全局基类与功能色。</p>
+</blockquote>
+<h3 id="s-93">2.2 灰阶（暗色基底）</h3>
+<pre><code>--hw-gray-50: #FAFAFA   100: #F5F5F5   200: #E8E8E8   300: #D9D9D9
+400: #BFBFBF   500: #8C8C8C   600: #595959   700: #434343
+800: #232323   900: #1A1A1A   --bg-card: #1A1A1A
+--border-color: rgba(255,255,255,0.08)
+</code></pre>
+<p>深色页面实际底色谱系：<code>#000000 / #010101 / #0d0d0d / #0e0e0e / #0f0f0f / #141414</code>（页面）→ <code>#1a1a1a / #1e1e1e / #232323</code>（卡片/工具栏）→ <code>#2a2a2a / #343434</code>（hover）→ <code>#151b26</code>（命令框）。</p>
+<h3 id="s-94">2.3 功能色与语义色</h3>
+<pre><code>--hw-success: #52C41A    --hw-warning: #FAAD14
+--hw-error:   #F5222D    --hw-info:    #1890FF
+复制成功色:   #4ec9b0    （VS Code 风青绿，全站命令复制回显统一色）
+榜单上升:     #FFA609    榜单下降: #D94838   404 主色: #1476ff
+</code></pre>
+<h3 id="s-95">2.4 圆角 / 阴影 / 间距</h3>
+<pre><code>--radius-sm:4px  md:8px  lg:12px  xl:16px  2xl:24px
+--shadow-sm: 0 2px 8px rgba(0,0,0,.08)
+--shadow-md: 0 4px 12px rgba(0,0,0,.1)
+--shadow-lg: 0 8px 24px rgba(0,0,0,.12)
+--spacing-xs:4px sm:8px md:16px lg:24px xl:32px 2xl:48px 3xl:64px
+</code></pre>
+<p>暗色卡片实际常用阴影更深：<code>0 8px 24px rgba(0,0,0,.35)</code>（社区卡片 hover）、<code>0 24px 60px rgba(0,0,0,.45)</code>（榜单卡片）、<code>0 8px 32px rgba(0,0,0,.5)</code>（弹窗）。</p>
+<h2 id="s-96">3. 字体系统</h2>
+<table>
+<thead>
+<tr>
+<th>层级</th>
+<th>字体栈</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>正文字体</td>
+<td><code>-apple-system, HuaweiSans, Helvetica Neue, Helvetica, Arial, PingFang SC, Hiragino Sans GB, STHeiti, Microsoft YaHei, …</code></td>
+<td>全站正文（body 14px / 1.6 行高）</td>
+</tr>
+<tr>
+<td><strong>JetBrains Mono</strong></td>
+<td><code>@font-face</code> 本地 woff2（<code>font-display: swap</code>）</td>
+<td>首页主标题「Skills」高亮词（56px）</td>
+</tr>
+<tr>
+<td>等宽命令</td>
+<td><code>Consolas, &#39;Monaco&#39;, &#39;Courier New&#39;, monospace</code></td>
+<td>所有安装命令、命令框文本</td>
+</tr>
+<tr>
+<td>AIShell 面板</td>
+<td><code>-apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, …</code></td>
+<td>面板独立字体栈</td>
+</tr>
+</tbody></table>
+<p>字号体系（关键值）：</p>
+<ul>
+<li>首页 Hero 主标题 48px/600（移动 24px），「Skills」56px JetBrains Mono 渐变字；</li>
+<li>楼层标题（section-title）36px/600 白色（移动 18px/500）；ToolsSection 主标题 56px；</li>
+<li>榜单英雄区大标题 44px 渐变金字（≤1536 为 40px）；</li>
+<li>卡片标题 18<del>20px/500</del>600；正文 12~16px；次级文字 <code>#8c8c8c/#999/#a0a0a0/#b3b3b3/#bfbfbf</code> 系。</li>
+<li>版权移动端最小 10px。</li>
+</ul>
+<h2 id="s-97">4. 栅格与容器</h2>
+<pre><code>.container 断点宽度（全站统一）：
+  ≤375px        100% + padding 0 16px
+  376–768px     100% + padding 0 24px
+  769–1024px    94%
+  1025–1775px   90%
+  ≥1776px       1600px（max-width）
+</code></pre>
+<ul>
+<li>导航/页脚内层 max-width 1200px（同一套响应式回退）。</li>
+<li>卡片网格：列表/社区 3 列（≥1025）→ 2 列（≤1024）→ 1 列（≤768）；分类楼层 4 列 → 2 列；热门 3 列 → 2 列 → 1 列。</li>
+<li>案例轮播为全宽出血布局（<code>width:100vw; margin-left:calc(-50vw+50%)</code>）+ 尾部留白补齐（≥1776: <code>calc((100vw-1600px)/2)</code>、1025–1775: 10vw、769–1024: 6vw、≤768: 16~24px）。</li>
+</ul>
+<h2 id="s-98">5. 卡片设计语言（核心识别符）</h2>
+<p><strong>三层叠卡片</strong>是全站最统一的视觉记号：</p>
+<ol>
+<li><strong>底卡</strong>：<code>#232323</code>（社区 <code>#1e1e1e</code>）、大圆角 24px（<code>--radius-2xl</code>；移动降 12<del>16px）、padding 32</del>36px；</li>
+<li><strong>噪点纹理</strong>：<code>::before</code> 内联 SVG <code>feTurbulence fractalNoise</code>（baseFrequency 0.9），hover 时 opacity 0→0.08（0.3s）——热门/分类/列表卡片共用；</li>
+<li><strong>背景图</strong>：分类卡 hover 时 <code>::after</code> 显 <code>cardBackImg.png</code>（opacity 0→1，0.5s）。</li>
+</ol>
+<p>hover 行为统一：背景 <code>#232323</code> → <code>#2a2a2a</code>、阴影 <code>--shadow-sm</code> → <code>--shadow-md/lg</code>、文字变白、卡片上浮 2px（社区）；移动端（≤768）关闭噪点/背景图两层效果。</p>
+<p><strong>命令框（CLI 卡片）</strong>：</p>
+<ul>
+<li>外卡 <code>#232323</code> + 24px 圆角；内层 <code>.cli-content</code> <code>#1A1A1A</code>（首页 Hero）或 <code>#151b26</code>（社区弹窗）圆角 8~12px；</li>
+<li>命令文本 Consolas 700 白色 16px；复制按钮成功态 <code>#4ec9b0</code> 对勾 2s 复位；</li>
+<li>Tab「命令安装/下载安装」18px 灰 <code>#8c8c8c</code>，激活白色 + 2px 白下边框 + <code>tabFadeIn 0.2s</code>。</li>
+</ul>
+<h2 id="s-99">6. 组件样式规范</h2>
+<h3 id="s-100">6.1 按钮（暗色系全局类 + 各页局部）</h3>
+<ul>
+<li><code>.hw-btn-primary</code>：<strong>黑底白字胶囊</strong>（<code>#191919</code>，圆角 77px，hover <code>#333333</code>）——区别于常见蓝底主按钮，是本站标志样式；</li>
+<li><code>.hw-btn-secondary</code>：透明底 + <code>#595959</code> 描边；<code>.hw-btn-orange</code>：橙底白字；</li>
+<li>页面局部：Hero 主按钮白底黑字 140px；次按钮白描边透明底；详情页 <code>hw-btn-outline</code> 40px 高/20px 圆角/边框 <code>#595959</code> hover 白；社区下载按钮白底黑字胶囊 130×32；404 主按钮实心蓝 <code>#1476ff</code> + 幽灵按钮。</li>
+</ul>
+<h3 id="s-101">6.2 输入/搜索框</h3>
+<ul>
+<li>列表页：<code>#1a1a1a</code> 背景、边框 <code>rgba(255,255,255,0.2)</code>、圆角 20px 胶囊；</li>
+<li>社区页：聚焦边框 <code>#2c6eff</code> + 光晕 <code>rgba(44,110,255,0.18)</code>；</li>
+<li>榜单页：<code>#171717</code>、边框 <code>rgba(255,255,255,0.08)</code>、圆角 18px、聚焦 <code>rgba(49,71,111,0.9)</code>；</li>
+<li>NavBar（白色系）：白底 264px（focus-within 展宽 400px）胶囊 + 边框 <code>#c2c2c2</code> hover <code>#191919</code>。</li>
+</ul>
+<h3 id="s-102">6.3 标签 / 徽标</h3>
+<ul>
+<li>暗色标签：背景 <code>rgba(255,255,255,0.08)</code>、白字、圆角 4px、高 28~30px（TagsRow canvas 精确量宽折叠为「+N」）；社区标签 <code>#3b3b3b</code>；</li>
+<li>首个标签匹配类目图标（study/content/xiaolv/life/kaifa.svg，14×14）；</li>
+<li>数量徽标「+N」：背景 <code>rgba(59,59,59,0.6)</code>、文字 <code>rgba(255,255,255,0.7)</code>。</li>
+</ul>
+<h3 id="s-103">6.4 弹窗/遮罩</h3>
+<ul>
+<li>遮罩：社区/详情弹窗 <code>rgba(0,0,0,0.75)</code>、视频弹窗 <code>rgba(0,0,0,0.85)</code>；</li>
+<li>弹窗容器：<code>#121212</code> + 边框 <code>#2d2d2d</code> + 圆角 12px + 阴影 <code>0 8px 32px rgba(0,0,0,.5)</code>（SkillDetailDialog：宽 min(700px,100%)）；</li>
+<li>移动端弹窗：311px 固定宽/全宽底部圆角、16px 圆角。</li>
+</ul>
+<h3 id="s-104">6.5 分页器</h3>
+<ul>
+<li>社区：激活页黑字白底 <code>#000/#fff</code>；榜单：激活 <code>rgba(255,255,255,0.1)</code>、每页条数下拉 <code>#171717</code> 边框 <code>#808080</code>。</li>
+</ul>
+<h3 id="s-105">6.6 Toast / Tooltip</h3>
+<ul>
+<li>Toast：<code>rgba(30,30,30,0.96)</code> 圆角 999px 胶囊；</li>
+<li>通用 Tooltip：背景 <code>#1e1e1e</code> 或 <code>--bg-card</code>、白字 14px、圆角 6~8px、阴影 <code>0 2px 4px rgba(0,0,0,.5)</code>、带三角箭头；溢出才显示（scrollWidth 判定）、fixed 定位、520px 宽上限、滚动自动隐藏。</li>
+</ul>
+<h2 id="s-106">7. 主题色按页速查</h2>
+<table>
+<thead>
+<tr>
+<th>页面/区域</th>
+<th>主色</th>
+<th>关键色值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>NavBar（白）</td>
+<td>华为云官网白</td>
+<td>白底 <code>#ffffff</code>、链接 <code>#8c8c8c</code>/<code>#191919</code>、语言指示华为红 <code>#c7000b</code>、结果 hover <code>#f5f7fa</code></td>
+</tr>
+<tr>
+<td>Footer（灰白）</td>
+<td>官网浅灰</td>
+<td>底 <code>#efefef</code>、分隔 <code>#e0e0e1</code>、链接 <code>#595959</code>、hover <code>#191919</code></td>
+</tr>
+<tr>
+<td>首页 Hero</td>
+<td>蓝青渐变</td>
+<td>「Skills」渐变 <code>linear-gradient(135deg,#3BC2FF,#2FFFF5)</code>；视频背景；复制成功 <code>#4ec9b0</code></td>
+</tr>
+<tr>
+<td>首页 ToolsSection</td>
+<td>五段渐变</td>
+<td><code>to right, #3991ff 0%, #31baf8 40%, #63ceff 60%, #5cfdda 80%, #2ffff5 100%</code> 渐变文字</td>
+</tr>
+<tr>
+<td>列表页</td>
+<td>交互蓝</td>
+<td>选中 chip <code>#1e80ff</code>（hover <code>#1a73e8</code>）、load-more hover <code>#1890ff</code>、spinner <code>#1890ff</code>、背景 <code>#0d0d0d</code></td>
+</tr>
+<tr>
+<td>详情页</td>
+<td>深黑+链接蓝</td>
+<td>页底 <code>#010101</code>、Markdown 链接/引用边 <code>#0083ff</code>、行内代码底 <code>#101010</code>、斑马行 <code>#2c2c2c</code>、吸顶栏 <code>rgba(13,13,13,1)</code> + <code>blur(12px)</code></td>
+</tr>
+<tr>
+<td>社区页</td>
+<td>主题蓝+活动紫</td>
+<td>蓝 <code>#2c6eff</code>（hover <code>#2455cc</code>）；横幅紫 <code>#7b3ff2</code>/<code>#a47bff</code>/<code>#6a2ee0</code>、底 <code>rgba(26,26,26,0.92)</code> + <code>blur(8px)</code>；金绿徽章 <code>#00ff9d</code></td>
+</tr>
+<tr>
+<td>榜单页</td>
+<td>黑金</td>
+<td>页底 <code>#0e0e0e</code>、英雄区 <code>#0a0a0a</code>+banner 图、金字 <code>#FBEDC2</code> 渐变 <code>180deg,#FBEDC2→#A76D3A</code>、描述 <code>#FFE7CB</code>、卡片 <code>#232323</code> 大阴影 <code>0 24px 60px rgba(0,0,0,.45)</code>、表头 <code>#444444</code>、行线 <code>#333333</code>、趋势 up <code>#FFA609</code>/down <code>#D94838</code></td>
+</tr>
+<tr>
+<td>AIShell 面板</td>
+<td>蓝</td>
+<td>主色 <code>#1e80ff</code>（hover <code>#1a73e8</code>）、面板 <code>#141414</code>、登录点 <code>#52c41a</code> + 光晕 <code>rgba(82,196,26,.4)</code>、悬浮按钮阴影 <code>-2px 0 12px rgba(30,128,255,.25)</code></td>
+</tr>
+</tbody></table>
+<h3 id="s-107">7.1 社区图标 26 色确定性色板（首字母 → 固定底色，保证刷新稳定）</h3>
+<pre><code>#D96900 #D94838 #1476FF #029931 #9157C9 #E84393 #00B894 #6C5CE7 #0984E3
+#E17055 #00CEC9 #A55EEA #FDCB6E #FD79A8 #3AE374 #74B9FF #FF7675 #81ECEC
+#F0932B #00D2D3 #9B59B6 #20BF6B #3867D6 #F97F51 #1B9CFC #B33771
+</code></pre>
+<p>（拉丁首字母 A–Z 一一映射；其他字符按 charCode 取模；<code>icon_color_gradient</code> 优先，默认渐变 <code>[&#39;#1476ff&#39;,&#39;#5ecfff&#39;]</code>。）</p>
+<h2 id="s-108">8. 动效与过渡</h2>
+<table>
+<thead>
+<tr>
+<th>动效</th>
+<th>参数</th>
+<th>场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>楼层曝光/卡片 hover</td>
+<td><code>0.3s ease</code></td>
+<td>卡片背景、阴影、文字色过渡</td>
+</tr>
+<tr>
+<td>噪点纹理淡入</td>
+<td>0.3s</td>
+<td>卡片 hover <code>::before</code></td>
+</tr>
+<tr>
+<td>背景图淡入</td>
+<td>0.5s</td>
+<td>分类卡 hover <code>::after</code></td>
+</tr>
+<tr>
+<td>Tab 内容</td>
+<td><code>tabFadeIn 0.2s</code></td>
+<td>命令/下载 Tab 切换</td>
+</tr>
+<tr>
+<td>弹窗/面板滑入</td>
+<td><code>transform 0.3s cubic-bezier(0.4,0,0.2,1)</code>；dropdown enter 0.3s / leave 0.2s</td>
+<td>AIShell 面板、导航下拉</td>
+</tr>
+<tr>
+<td>tooltip</td>
+<td><code>fadeInUp 0.2s</code> / <code>fadeIn 0.15s</code> / <code>textTooltipFadeIn 0.15s</code></td>
+<td>各 tooltip</td>
+</tr>
+<tr>
+<td>轮播拖拽</td>
+<td>拖拽中 <code>transform 0.05s linear</code>；按钮点击 0.5s ease</td>
+<td>SolutionCarousel</td>
+</tr>
+<tr>
+<td>AI Shell 引导脉冲</td>
+<td><code>aishell-guide-pulse 1.5s ×3</code></td>
+<td>悬浮按钮（当前未触发）</td>
+</tr>
+<tr>
+<td>轮播视频弹窗</td>
+<td><code>videoFadeIn 0.2s</code></td>
+<td>遮罩淡入</td>
+</tr>
+<tr>
+<td>平滑滚动</td>
+<td><code>html { scroll-behavior: smooth }</code></td>
+<td>目录跳转</td>
+</tr>
+<tr>
+<td>搜索关键词高亮</td>
+<td><code>&lt;mark&gt;</code> 加粗无背景</td>
+<td>NavBar 结果</td>
+</tr>
+</tbody></table>
+<h2 id="s-109">9. 响应式设计要点</h2>
+<ul>
+<li><strong>断点体系</strong>：375 / 480 / 599 / 600 / 768 / 880 / 1024 / 1280 / 1536 / 1775 / 1776（px）。</li>
+<li>移动端（≤768）通用变化：卡片圆角 24→12/16px；噪点与背景图关闭；网格 3→1 列；导航隐藏链接只留「云 Skills 库」+ 汉堡菜单；分类改为图标+弹层（双缓冲确认）；详情目录隐藏（≤1200）；AI Shell 面板 100% 宽 + 底部收起条；榜单分页简化为「上一页 + 页码下拉 + 下一页」；社区弹窗全宽；榜单英雄区换 <code>banner-mb.png</code>（<code>aspect-ratio 750/786</code>）。</li>
+<li>触屏适配：轮播触摸滑动（拖拽把手禁用）、hover 交互改为点击（Skills 气泡→遮罩弹窗）。</li>
+<li><code>isMobile</code> 判定：社区/榜单/导航 ≤768px；详情页 <strong>&lt;1280px</strong>（更宽的移动阈值，因双栏布局目录前置隐藏）。</li>
+<li>桌面 ≥1776px 容器封顶 1600px，不再放大。</li>
+</ul>
+<h2 id="s-110">10. 风格红线（测试守卫的既定规范）</h2>
+<p>以下视觉决策已有回归测试保护，改动需同步测试：</p>
+<ol>
+<li>榜单英雄区标题 44px 渐变金字（<code>-webkit-background-clip</code> 裁切）；趋势色 up <code>#FFA609</code> / down <code>#D94838</code>；前三名奖牌图。</li>
+<li>社区图标 26 色确定性配色（刷新不漂移）；<code>download_enabled=false</code> 隐藏下载数/按钮/Tab 且不泄露 zip 直链。</li>
+<li>列表页 filter-btn 内边距 <code>5px 12px</code>、行高 22px、高度 32px 口径。</li>
+<li>免责声明 PDF 路径 <code>VITE_STATIC_PATH</code> 尾斜杠归一（禁止 <code>/skills//</code> 双斜杠）。</li>
+<li>NavBar 保留 <code>.nav-link-community</code>、无 practice 入口（静态源码守卫）。</li>
+</ol>
+
+
+  </main>
+</div>
+</body>
+</html>
